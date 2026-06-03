@@ -2,7 +2,6 @@
 
 export interface UserCreationRequest {
   username: string
-  email: string
 }
 
 export interface AuthenticationRequest {
@@ -27,17 +26,33 @@ export interface UserCreationResponse {
 }
 
 export interface PasswordGenerationResponse {
+  /** Mot de passe généré */
   password: string
-  qrCode: string
+  /** QR code du mot de passe (data URL base64 ou URL) */
+  qr_code: string
+  /** Alias camelCase accepté aussi */
+  qrCode?: string
 }
 
 export interface TwoFactorGenerationResponse {
+  /** Secret TOTP base32 */
   secret: string
-  qrCode: string
+  /** QR code TOTP (data URL base64 ou URL) */
+  qr_code: string
+  /** Alias camelCase accepté aussi */
+  qrCode?: string
 }
 
+/**
+ * Réponse du backend FastAPI pour POST /api/authenticate.
+ * Le champ `status` peut valoir 'SUCCESS' | 'ERROR' | 'EXPIRED'.
+ * Compatibilité avec l'ancienne forme { success: boolean } maintenue.
+ */
 export interface AuthenticationResponse {
-  success: boolean
+  /** Nouveau format : 'SUCCESS' | 'ERROR' | 'EXPIRED' */
+  status?: 'SUCCESS' | 'ERROR' | 'EXPIRED'
+  /** Ancienne forme compatible */
+  success?: boolean
   token?: string
   message?: string
 }
@@ -53,6 +68,11 @@ export interface ApiError {
   code: string
   message: string
   statusCode?: number
+}
+
+/** Format d'erreur standard FastAPI (422 Unprocessable Entity, etc.) */
+export interface ApiErrorResponse {
+  detail: string | { msg: string; type: string; loc: string[] }[]
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────

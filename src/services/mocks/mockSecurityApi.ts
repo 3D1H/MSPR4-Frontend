@@ -22,12 +22,16 @@ export const mockSecurityApi: ISecurityApi = {
   async generatePassword(_username: string): Promise<PasswordGenerationResponse> {
     await delay(400)
     const password = generatePassword()
-    return { password, qrCode: qrUrl(password) }
+    return { password, qr_code: qrUrl(password), qrCode: qrUrl(password) }
   },
   async generate2FA(_username: string): Promise<TwoFactorGenerationResponse> {
     await delay(400)
     const secret = generateTotpSecret()
     const otpauth = `otpauth://totp/MSPR4:${encodeURIComponent(_username)}?secret=${secret}&issuer=MSPR4`
-    return { secret, qrCode: qrUrl(otpauth) }
+    return { secret, qr_code: qrUrl(otpauth), qrCode: qrUrl(otpauth) }
+  },
+  async checkHealth(): Promise<{ status: string }> {
+    await delay(100)
+    return { status: 'ok' }
   },
 }

@@ -15,6 +15,29 @@
           </p>
         </div>
       </div>
+
+      <!-- Badge état backend -->
+      <div
+        v-if="!useMocks"
+        :class="[
+          'inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-full border transition-colors',
+          backendStatus === 'checking' ? 'bg-gray-50 border-gray-200 text-gray-500' :
+          backendStatus === 'online'   ? 'bg-green-50 border-green-200 text-green-700' :
+                                         'bg-red-50 border-red-200 text-red-700'
+        ]"
+      >
+        <span
+          :class="[
+            'w-2 h-2 rounded-full',
+            backendStatus === 'checking' ? 'bg-gray-400 animate-pulse' :
+            backendStatus === 'online'   ? 'bg-green-500' : 'bg-red-500'
+          ]"
+        />
+        <span v-if="backendStatus === 'checking'">Verification du backend...</span>
+        <span v-else-if="backendStatus === 'online'">Backend connecte &mdash; FastAPI {{ apiBaseUrl }}</span>
+        <span v-else>Backend indisponible &mdash; verifiez que FastAPI tourne sur {{ apiBaseUrl }}</span>
+      </div>
+
       <!-- Badge mode mock -->
       <div
         v-if="useMocks"
@@ -25,6 +48,7 @@
         </svg>
         Mode mock actif &mdash; aucun backend requis
       </div>
+
       <!-- Boutons d'action -->
       <div class="flex flex-col gap-3 w-full max-w-xs">
         <BaseButton @click="$router.push('/create-user')">
@@ -59,12 +83,27 @@
   </AppLayout>
 </template>
 <script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import AppLayout from '@/components/AppLayout.vue'
 import BaseButton from '@/components/BaseButton.vue'
 import BaseCard from '@/components/BaseCard.vue'
+import { checkBackendHealth } from '@/services'
+
 const useMocks = import.meta.env.VITE_USE_MOCKS !== 'false'
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+
+type BackendStatus = 'checking' | 'online' | 'offline'
+const backendStatus = ref<BackendStatus>('checking')
+
+onMounted(async () => {
+  if (!useMocks) {
+    const ok = await checkBackendHealth()
+    backendStatus.value = ok ? 'online' : 'offline'
+  }
+})
+
 const steps = [
-  { n: 1, title: 'Creer un utilisateur', desc: 'Saisir un nom d\'utilisateur et un e-mail.' },
+  { n: 1, title: 'Creer un utilisateur', desc: 'Saisir un nom d\'utilisateur.' },
   { n: 2, title: 'Scanner les QR codes', desc: 'Mot de passe temporaire + secret 2FA TOTP.' },
   { n: 3, title: 'S\'authentifier', desc: 'Login + mot de passe + code generee par l\'app TOTP.' },
   { n: 4, title: 'Gerer les expirations', desc: 'Relancer le processus si les identifiants sont expires.' },

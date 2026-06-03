@@ -106,10 +106,19 @@ export async function apiRequest<T>(
     } catch {
       // Body non-JSON : on ignore
     }
+    // FastAPI renvoie { detail: string | array } en cas d'erreur
+    let errorMessage: string
+    if (typeof errorBody.detail === 'string') {
+      errorMessage = errorBody.detail
+    } else if (Array.isArray(errorBody.detail) && errorBody.detail.length > 0) {
+      errorMessage = (errorBody.detail as { msg: string }[]).map(d => d.msg).join(', ')
+    } else {
+      errorMessage = (errorBody.message as string | undefined) ?? `Erreur HTTP ${response.status} (${response.statusText})`
+    }
     throw normalizeError(
       {
         code: errorBody.code ?? 'HTTP_ERROR',
-        message: errorBody.message ?? `Erreur HTTP ${response.status} (${response.statusText})`,
+        message: errorMessage,
       },
       response.status,
     )

@@ -1,6 +1,6 @@
 ﻿<template>
   <AppLayout>
-    <LoadingOverlay :visible="store.isLoading" label="Creation en cours..." />
+    <LoadingOverlay :visible="store.isLoading" label="Generation en cours..." />
     <div class="flex flex-col gap-6">
       <!-- En-tete -->
       <div>
@@ -19,15 +19,6 @@
             autocomplete="username"
             :disabled="store.isLoading"
           />
-          <BaseInput
-            v-model="form.email"
-            type="email"
-            label="Adresse e-mail"
-            placeholder="alice@exemple.fr"
-            required
-            autocomplete="email"
-            :disabled="store.isLoading"
-          />
           <StatusMessage v-if="store.error" :message="store.error" type="error" />
           <BaseButton type="submit" :loading="store.isLoading" class="mt-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -36,13 +27,6 @@
             Generer les identifiants
           </BaseButton>
         </form>
-      </BaseCard>
-      <!-- Info mock -->
-      <BaseCard v-if="useMocks" class="bg-amber-50 border-amber-200">
-        <p class="text-xs text-amber-700 font-medium">
-          <strong>Mode mock :</strong> un mot de passe aleatoire et un secret TOTP seront generes localement.
-          Les QR codes s'afficheront sur la page suivante.
-        </p>
       </BaseCard>
       <BaseButton variant="ghost" @click="$router.back()">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -63,10 +47,9 @@ import StatusMessage from '@/components/StatusMessage.vue'
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { useAppStore } from '@/stores/useAppStore'
 const store = useAppStore()
-const useMocks = import.meta.env.VITE_USE_MOCKS !== 'false'
-const form = reactive({ username: '', email: '' })
+const form = reactive({ username: '' })
 async function handleSubmit() {
-  if (!form.username.trim() || !form.email.trim()) return
-  await store.createUser({ username: form.username.trim(), email: form.email.trim() })
+  if (!form.username.trim()) return
+  await store.createUser({ username: form.username.trim() })
 }
 </script>

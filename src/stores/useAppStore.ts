@@ -15,7 +15,6 @@ import { api, clearAuthToken } from '@/services'
 import { useRouter } from 'vue-router'
 import { useToast } from '@/app/useToast'
 import type {
-  UserCreationRequest,
   UserCreationResponse,
   AuthenticationRequest,
   AuthResult,
@@ -34,16 +33,27 @@ export const useAppStore = defineStore('app', () => {
   )
   // ── Actions ──────────────────────────────────────────────────────────────
   /**
-   * Cree un utilisateur et redirige vers la page QR.
-   * Appelle POST /function/create-user (mock ou reel selon VITE_USE_MOCKS).
+   * Cree un utilisateur en appelant successivement :
+   *   POST /api/generate-password  → mot de passe + QR code
+   *   POST /api/generate-2fa       → secret TOTP + QR code
+   * Puis redirige vers /qr-display.
    */
-  async function createUser(request: UserCreationRequest): Promise<void> {
+  async function createUser(payload: { username: string }): Promise<void> {
     isLoading.value = true
     error.value = null
     try {
-      const response = await api.user.createUser(request)
-      currentUser.value = response
-      toast.show('Compte cree avec succes !', 'success')
+      const [pwdResponse, tfaResponse] = await Promise.all([
+        api.security.generatePassword(payload.username),
+        api.security.generate2FA(payload.username),
+      ])
+      currentUser.value = {
+        username: payload.username,
+        temporaryPassword: pwdResponse.password,
+        passwordQrCode:    pwdResponse.qr_code ?? pwdResponse.qrCode ?? '',
+        totpSecret:        tfaResponse.secret,
+        totpQrCode:        tfaResponse.qr_code ?? tfaResponse.qrCode ?? '',
+      }
+      toast.show('Identifiants generes avec succes !', 'success')
       await router.push('/qr-display')
     } catch (e: unknown) {
       error.value = extractMessage(e)
@@ -55,8 +65,8 @@ export const useAppStore = defineStore('app', () => {
   /**
    * Authentifie l'utilisateur.
    * Gere trois scenarios : succes, erreur, expiration.
-   * Appelle POST /function/authenticate (mock ou reel selon VITE_USE_MOCKS).
-   * En mode reel, le token JWT est automatiquement stocke par authApi.
+   * Appelle POST /api/authenticate.
+   * Le token JWT est automatiquement stocke par authApi en cas de succes.
    */
   async function authenticate(request: AuthenticationRequest): Promise<void> {
     isLoading.value = true
@@ -64,25 +74,35 @@ export const useAppStore = defineStore('app', () => {
     authResult.value = null
     try {
       const response = await api.auth.authenticate(request)
+      // Cas expiration explicite (champ expired)
       if ('expired' in response && response.expired) {
         authResult.value = { status: 'expired', reason: response.reason }
         toast.show('Identifiants expires — relancez le processus.', 'warning')
         await router.push('/expired')
         return
       }
-      if ('success' in response) {
-        if (response.success && response.token) {
-          authResult.value = { status: 'success', token: response.token }
+      if ('status' in response || 'success' in response) {
+        const r = response as import('@/types').AuthenticationResponse
+        // Nouveau format FastAPI : status = 'SUCCESS' | 'EXPIRED' | 'ERROR'
+        const isSuccess = r.status === 'SUCCESS' || r.success === true
+        const isExpired = r.status === 'EXPIRED'
+        if (isExpired) {
+          authResult.value = { status: 'expired', reason: r.message ?? 'Identifiants expires.' }
+          toast.show('Identifiants expires — relancez le processus.', 'warning')
+          await router.push('/expired')
+          return
+        }
+        if (isSuccess && r.token) {
+          authResult.value = { status: 'success', token: r.token }
           toast.show('Authentification reussie !', 'success')
-          // Note : le token est deja stocke dans sessionStorage par authApi (mode reel)
-          // En mode mock, on le stocke ici pour coherence
-          if (import.meta.env.VITE_USE_MOCKS !== 'false') {
-            sessionStorage.setItem('auth_token', response.token)
-          }
+        } else if (isSuccess) {
+          // Succes sans token (API sans JWT)
+          authResult.value = { status: 'success', token: '' }
+          toast.show('Authentification reussie !', 'success')
         } else {
           authResult.value = {
             status: 'error',
-            message: response.message ?? 'Identifiants incorrects.',
+            message: r.message ?? 'Identifiants incorrects.',
           }
         }
       }
